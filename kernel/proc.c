@@ -546,7 +546,9 @@ scheduler(void)
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
       if (p->state == RUNNABLE &&
-      (best == 0 || EFFPRIO(p) > EFFPRIO(best))) {
+          (best == 0 ||
+           EFFPRIO(p) > EFFPRIO(best) ||
+           (EFFPRIO(p) == EFFPRIO(best) && p->readytime < best->readytime))) {
         if (best)
           release(&best->lock);   // drop the previous winner
         best = p;                 // keep p's lock held
