@@ -530,7 +530,7 @@ sys_pipe(void)
   return 0;
 }
 
-// Serializes all renames. Taken BEFORE begin_op (see report).
+// Serializes all renames.
 struct sleeplock renamelock;
 
 void
@@ -605,7 +605,7 @@ sys_rename(void)
     goto out;
 
 retry:
-  // Phase 1: look up both names, holding one inode lock at a time.
+  //Part 1: look up both names, holding one inode lock at a time.
   ilock(dp1);
   ip = dirlookup(dp1, name1, 0);
   iunlock(dp1);
@@ -624,13 +624,13 @@ retry:
   isdir = (ip->type == T_DIR);
   iunlock(ip);
 
-  // Phase 2: tree checks. No inode locks held while walking "..".
-  if(isdir && isancestor(ip, dp2))  // new is inside old's subtree
+  // Part 2: tree checks. No inode locks held while walking "..".
+  if(isdir && isancestor(ip, dp2))  
     goto out;
-  if(tp && isancestor(tp, dp1))     // target is an ancestor of old
-    goto out;                       // (non-empty or wrong type anyway)
+  if(tp && isancestor(tp, dp1))     
+    goto out;                       
 
-  // Phase 3: lock the parents, ancestor first, else lower inum first.
+  //Part 3: lock the parents, ancestor first, else lower inum first.
   if(dp1 == dp2){
     first = dp1;
     second = 0;
@@ -647,7 +647,7 @@ retry:
     ilock(second);
 
   // Revalidate: create/unlink/link may have changed these names
-  // between phase 1 and now. A deleted parent means fail.
+  // between part 1 and now. A deleted parent means fail.
   if(dp1->nlink == 0 || dp2->nlink == 0)
     goto unlock_parents;
   x = dirlookup(dp1, name1, &off1);
@@ -659,7 +659,7 @@ retry:
   if(x != tp)
     goto relock;
 
-  // Phase 4: lock the children, then do the last checks.
+  //Part 4: lock the children, then do the last checks.
   ilock(ip);
   if(tp)
     ilock(tp);
@@ -667,17 +667,17 @@ retry:
     if(isdir != (tp->type == T_DIR))
       goto unlock;                  // file <-> directory
     if(isdir && !isdirempty(tp))
-      goto unlock;                  // non-empty target directory
+      goto unlock;                  
   }
 
-  // Phase 5: modify. The only write that can fail comes first.
+  //Part 5: modify. The only write that can fail comes first.
   if(tp)
-    writedirent(dp2, off2, name2, ip->inum);   // reuse tp's slot
+    writedirent(dp2, off2, name2, ip->inum);   
   else if(dirlink(dp2, name2, ip->inum) < 0)
-    goto unlock;                    // nothing else written yet
-  writedirent(dp1, off1, 0, 0);     // remove old name
+    goto unlock;                    
+  writedirent(dp1, off1, 0, 0);     
 
-  if(isdir && dp1 != dp2){          // directory changes parent
+  if(isdir && dp1 != dp2){          
     x = dirlookup(ip, "..", &dotdot);
     if(x == 0)
       panic("rename: no ..");
@@ -689,11 +689,11 @@ retry:
     iupdate(dp2);
   }
   if(tp){
-    if(isdir){                      // tp's ".." no longer links dp2
+    if(isdir){                      
       dp2->nlink--;
       iupdate(dp2);
     }
-    tp->nlink--;                    // freed at iput if no links + no fds
+    tp->nlink--;                    
     iupdate(tp);
   }
   ret = 0;
